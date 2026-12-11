@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sick-day waitlist</title>
+<meta name="description" content="When the vet calls in sick, freed slots go to the pets on this waitlist. Join it in ten seconds.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%232f855a'/></svg>">
+<style>
+body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1a202c}
+h1{margin-bottom:4px}p.sub{color:#4a5568;margin-top:0}
+form{display:grid;gap:8px;margin:24px 0}input,select,button{font:inherit;padding:8px;border:1px solid #cbd5e0;border-radius:6px}
+button{background:#2f855a;color:#fff;border:0;cursor:pointer}
+ol{padding-left:20px}li{margin:6px 0}small{color:#718096}#msg{color:#c53030}
+</style>
+</head>
+<body>
+<h1>Sick-day waitlist</h1>
+<p class="sub">When the vet calls in sick, the clinic rebooks the freed slots from this list, first come first served.</p>
+<form id="f">
+  <input name="owner" placeholder="Your first name" maxlength="40" required>
+  <input name="pet" placeholder="Pet's name" maxlength="40" required>
+  <select name="wants"><option>Any time</option><option>Morning</option><option>Afternoon</option></select>
+  <button>Join the waitlist</button>
+  <div id="msg"></div>
+</form>
+<h2>Waiting now</h2>
+<ol id="list"><li><small>Loading...</small></li></ol>
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
+// Publishable (anon) key: public by design; row level security limits it to reading and adding rows.
+const SUPABASE_URL = 'SUPABASE_URL_HERE'
+const SUPABASE_KEY = 'SUPABASE_ANON_KEY_HERE'
+const db = createClient(SUPABASE_URL, SUPABASE_KEY)
+const list = document.getElementById('list'), msg = document.getElementById('msg')
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+async function load() {
+  const { data, error } = await db.from('waitlist').select('owner,pet,wants,created_at').order('created_at')
+  if (error) { list.innerHTML = `<li><small>${esc(error.message)}</small></li>`; return }
+  list.innerHTML = data.length ? data.map(r =>
+    `<li><b>${esc(r.pet)}</b> (${esc(r.owner)}) <small>${esc(r.wants)}, since ${new Date(r.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</small></li>`).join('')
+    : '<li><small>Nobody is waiting.</small></li>'
+}
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault(); msg.textContent = ''
+  const row = Object.fromEntries(new FormData(e.target))
+  const { error } = await db.from('waitlist').insert(row)
+  if (error) { msg.textContent = error.message; return }
+  e.target.reset(); load()
+}
+load(); setInterval(load, 5000)
+</script>
+</body>
+</html>
