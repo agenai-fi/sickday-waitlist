@@ -7,83 +7,85 @@
 <meta name="description" content="When the vet calls in sick, freed slots go to the pets on this waitlist. Join it in ten seconds.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><circle cx='8' cy='8' r='7' fill='%232f855a'/></svg>">
 <style>
-body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 16px;color:#1a202c}
-h1{margin-bottom:4px}p.sub{color:#4a5568;margin-top:0}
-form{display:grid;gap:8px;margin:24px 0}input,select,button{font:inherit;padding:8px;border:1px solid #cbd5e0;border-radius:6px}
-button{background:#2f855a;color:#fff;border:0;cursor:pointer}
-table{width:100%;border-collapse:collapse;margin:8px 0 24px}th,td{text-align:left;padding:8px;border-bottom:1px solid #e2e8f0;vertical-align:top}th{font-size:13px;color:#718096;font-weight:600}.freed{color:#c53030;font-weight:600}.filled{color:#2f855a;font-weight:600}
-ol{padding-left:20px}li{margin:6px 0}small{color:#718096}#msg{color:#c53030}
+*{box-sizing:border-box}
+body{font:17px/1.45 system-ui,sans-serif;max-width:980px;margin:32px auto;padding:0 20px;color:#1a202c;background:#f7fafc}
+h1{margin:0;font-size:32px}.sub{color:#4a5568;margin:4px 0 20px}
+.hero{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#go{font:inherit;font-size:20px;font-weight:700;padding:14px 26px;border:0;border-radius:10px;background:#c53030;color:#fff;cursor:pointer}
+#go:disabled,#demo:disabled{opacity:.6;cursor:wait}
+#demo{font:inherit;font-size:15px;background:none;border:0;color:#4a5568;text-decoration:underline;cursor:pointer}
+#status{min-height:24px;margin:12px 0 4px;font-weight:600;color:#2d3748}
+.board{display:grid;grid-template-columns:1fr 1.4fr;gap:20px;margin-top:12px}
+.panel{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:16px}
+.panel h2{margin:0 0 12px;font-size:18px;color:#4a5568;text-transform:uppercase;letter-spacing:.04em}
+.card{border:1px solid #e2e8f0;border-radius:10px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.pet{font-size:20px;font-weight:700}.owner{color:#718096}
+.chip{display:inline-block;font-size:13px;padding:2px 8px;border-radius:999px;background:#edf2f7;color:#4a5568;margin-left:6px}
+.slot{display:grid;grid-template-columns:80px 1fr;gap:12px;align-items:start}
+.time{font-size:24px;font-weight:800}
+.slot.freed{border:2px dashed #e53e3e;background:#fff5f5}.slot.freed .label{color:#c53030;font-weight:700}
+.slot.filled{border:2px solid #38a169;background:#f0fff4}.slot.filled .label{color:#2f855a;font-weight:700;font-size:13px;text-transform:uppercase}
+.note{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff;border:1px solid #c6f6d5;font-size:15px;color:#2d3748}
+.note b{color:#6b46c1}
+.slot.normal{background:#f7fafc}.slot.normal .label{color:#4a5568;font-weight:600}
+.empty{color:#a0aec0}
+@media (max-width:700px){.board{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <h1>Sick-day waitlist</h1>
-<p class="sub">When the vet calls in sick, the clinic rebooks the freed slots from this list, first come first served.</p>
-<p><button id="demo">1. Start demo: clear the list, add 3 pets</button>
-<button id="go">2. Vet called in sick: free 09:30 and 15:00</button></p>
-<div id="demomsg"></div>
-<details><summary>More: join yourself, or free other slots</summary>
-<form id="f">
-  <input name="owner" placeholder="Your first name" maxlength="40" required>
-  <input name="pet" placeholder="Pet's name" maxlength="40" required>
-  <select name="wants"><option>Any time</option><option>Morning</option><option>Afternoon</option></select>
-  <button>Join the waitlist</button>
-  <div id="msg"></div>
-</form>
-<h2>Vet called in sick?</h2>
-<form id="sick"><input name="slots" placeholder="Freed slots, e.g. 09:30, 11:00, 15:00" required>
-<button>Let the agent reschedule</button><div id="agent"></div></form>
-</details>
-<h2>Dr. Ortiz's schedule today: out sick</h2>
-<table><thead><tr><th>Time</th><th>Status</th><th>Rebooked to</th><th>Why (the agent's reason)</th></tr></thead><tbody id="sched"></tbody></table>
-<h2>Still waiting</h2>
-<ol id="list"><li><small>Loading...</small></li></ol>
+<p class="sub">A vet calls in sick. A Claude agent gives the freed slots to the pets on the waitlist, and says why.</p>
+<div class="hero">
+  <button id="go">Dr. Ortiz called in sick</button>
+  <button id="demo">Reset demo</button>
+</div>
+<div id="status"></div>
+<div class="board">
+  <section class="panel"><h2>Waitlist</h2><div id="list"><p class="empty">Loading...</p></div></section>
+  <section class="panel"><h2>Dr. Ortiz today</h2><div id="sched"></div></section>
+</div>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
 // Publishable (anon) key: public by design; row level security limits it to reading and adding rows.
 const SUPABASE_URL = 'https://mdamecxeerepnkxhrcoa.supabase.co'
 const SUPABASE_KEY = 'sb_publishable_WVyw-SAb31jqQKpXgxps8A_wvemwpIp'
+const SLOTS = ['09:30', '15:00']
 const db = createClient(SUPABASE_URL, SUPABASE_KEY)
-const list = document.getElementById('list'), msg = document.getElementById('msg')
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
+let sick = false // false until the vet calls in sick; reset makes it false again
+const $ = id => document.getElementById(id)
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
 async function load() {
   const { data, error } = await db.from('waitlist').select('owner,pet,wants,created_at,slot,reason').order('created_at')
-  if (error) { list.innerHTML = `<li><small>${esc(error.message)}</small></li>`; return }
+  if (error) { $('status').textContent = error.message; return }
   const booked = data.filter(r => r.slot), waiting = data.filter(r => !r.slot)
-  const times = [...new Set(['09:30', '15:00', ...booked.map(r => r.slot)])].sort()
-  document.getElementById('sched').innerHTML = times.map(t => {
+  if (booked.length) sick = true
+  const full = SLOTS.every(t => booked.some(r => r.slot === t))
+  if (!$('demo').disabled) $('go').disabled = full
+  $('list').innerHTML = waiting.length ? waiting.map(r =>
+    `<div class="card"><span class="pet">${esc(r.pet)}</span> <span class="owner">${esc(r.owner)}</span><span class="chip">${esc(r.wants)}</span></div>`).join('')
+    : '<p class="empty">Nobody is waiting.</p>'
+  const times = [...new Set([...SLOTS, ...booked.map(r => r.slot)])].sort()
+  $('sched').innerHTML = times.map(t => {
     const b = booked.find(r => r.slot === t)
-    return b ? `<tr><td><b>${esc(t)}</b></td><td class="filled">Rebooked</td><td><b>${esc(b.pet)}</b> (${esc(b.owner)})</td><td><small>${esc(b.reason || '')}</small></td></tr>`
-             : `<tr><td><b>${esc(t)}</b></td><td class="freed">Freed, needs a pet</td><td>-</td><td>-</td></tr>`
+    if (!sick) return `<div class="card slot normal"><div class="time">${esc(t)}</div><div><div class="label">Booked with Dr. Ortiz</div><span class="owner">A regular appointment.</span></div></div>`
+    return b
+      ? `<div class="card slot filled"><div class="time">${esc(t)}</div><div><div class="label">Rebooked by the agent</div><span class="pet">${esc(b.pet)}</span> <span class="owner">${esc(b.owner)}</span><div class="note"><b>Claude:</b> ${esc(b.reason)}</div></div></div>`
+      : `<div class="card slot freed"><div class="time">${esc(t)}</div><div><div class="label">Freed, needs a pet</div><span class="owner">The vet is out.</span></div></div>`
   }).join('')
-  list.innerHTML = waiting.length ? waiting.map(r =>
-    `<li><b>${esc(r.pet)}</b> (${esc(r.owner)}) <small>wants ${esc(r.wants).toLowerCase()}, waiting since ${new Date(r.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</small></li>`).join('')
-    : '<li><small>Nobody is waiting.</small></li>'
 }
-document.getElementById('f').onsubmit = async e => {
-  e.preventDefault(); msg.textContent = ''
-  const row = Object.fromEntries(new FormData(e.target))
-  const { error } = await db.from('waitlist').insert(row)
-  if (error) { msg.textContent = error.message; return }
-  e.target.reset(); load()
+async function run(label, body, done) {
+  $('go').disabled = $('demo').disabled = true; $('status').textContent = label
+  try {
+    const { data, error } = await db.functions.invoke('reschedule', { body })
+    if (error) {
+      const detail = await error.context?.json?.().catch(() => null)
+      $('status').textContent = 'Error: ' + (detail?.error || error.message)
+    } else $('status').textContent = data.error || done(data)
+  } catch (e) { $('status').textContent = 'Error: ' + e.message }
+  finally { $('demo').disabled = false; $('go').disabled = false; await load() }
 }
-document.getElementById('sick').onsubmit = async e => {
-  e.preventDefault(); const out = document.getElementById('agent'); out.textContent = 'Agent is working...'
-  const slots = new FormData(e.target).get('slots').split(',')
-  const { data, error } = await db.functions.invoke('reschedule', { body: { slots } })
-  out.textContent = error ? 'Agent error: ' + error.message : data.error ? data.error : `Agent booked ${data.assigned.length} pet(s).`
-  load()
-}
-const dm = document.getElementById('demomsg')
-document.getElementById('demo').onclick = async () => {
-  dm.textContent = 'Resetting...'
-  const { data, error } = await db.functions.invoke('reschedule', { body: { reset: true } })
-  dm.textContent = error ? 'Reset error: ' + error.message : data.error || 'List cleared. Biscuit (morning), Miso (afternoon) and Pip (any time) are waiting.'; load()
-}
-document.getElementById('go').onclick = async () => {
-  dm.textContent = 'Agent is rescheduling...'
-  const { data, error } = await db.functions.invoke('reschedule', { body: { slots: ['09:30', '15:00'] } })
-  dm.textContent = error ? 'Agent error: ' + error.message : data.error || `Agent booked ${data.assigned.length} pet(s). See the schedule.`; load()
-}
+$('go').onclick = () => { sick = true; load(); run('Claude is rescheduling...', { slots: SLOTS }, d => `Claude filled ${d.assigned.length} of ${SLOTS.length} slots.`) }
+$('demo').onclick = () => { sick = false; run('Resetting...', { reset: true }, () => 'Reset: Dr. Ortiz has two appointments, three pets are waiting.') }
 load(); setInterval(load, 5000)
 </script>
 </body>
