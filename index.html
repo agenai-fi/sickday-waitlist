@@ -11,6 +11,7 @@ body{font:16px/1.5 system-ui,sans-serif;max-width:560px;margin:40px auto;padding
 h1{margin-bottom:4px}p.sub{color:#4a5568;margin-top:0}
 form{display:grid;gap:8px;margin:24px 0}input,select,button{font:inherit;padding:8px;border:1px solid #cbd5e0;border-radius:6px}
 button{background:#2f855a;color:#fff;border:0;cursor:pointer}
+table{width:100%;border-collapse:collapse;margin:8px 0 24px}th,td{text-align:left;padding:8px;border-bottom:1px solid #e2e8f0;vertical-align:top}th{font-size:13px;color:#718096;font-weight:600}.freed{color:#c53030;font-weight:600}.filled{color:#2f855a;font-weight:600}
 ol{padding-left:20px}li{margin:6px 0}small{color:#718096}#msg{color:#c53030}
 </style>
 </head>
@@ -32,7 +33,9 @@ ol{padding-left:20px}li{margin:6px 0}small{color:#718096}#msg{color:#c53030}
 <form id="sick"><input name="slots" placeholder="Freed slots, e.g. 09:30, 11:00, 15:00" required>
 <button>Let the agent reschedule</button><div id="agent"></div></form>
 </details>
-<h2>Waiting now</h2>
+<h2>Dr. Ortiz's schedule today: out sick</h2>
+<table><thead><tr><th>Time</th><th>Status</th><th>Rebooked to</th><th>Why (the agent's reason)</th></tr></thead><tbody id="sched"></tbody></table>
+<h2>Still waiting</h2>
 <ol id="list"><li><small>Loading...</small></li></ol>
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
@@ -45,8 +48,15 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':
 async function load() {
   const { data, error } = await db.from('waitlist').select('owner,pet,wants,created_at,slot,reason').order('created_at')
   if (error) { list.innerHTML = `<li><small>${esc(error.message)}</small></li>`; return }
-  list.innerHTML = data.length ? data.map(r =>
-    `<li><b>${esc(r.pet)}</b> (${esc(r.owner)}) <small>${esc(r.wants)}, since ${new Date(r.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</small>${r.slot ? ` <b style="color:#2f855a">booked ${esc(r.slot)}</b> <small>${esc(r.reason||'')}</small>` : ''}</li>`).join('')
+  const booked = data.filter(r => r.slot), waiting = data.filter(r => !r.slot)
+  const times = [...new Set(['09:30', '15:00', ...booked.map(r => r.slot)])].sort()
+  document.getElementById('sched').innerHTML = times.map(t => {
+    const b = booked.find(r => r.slot === t)
+    return b ? `<tr><td><b>${esc(t)}</b></td><td class="filled">Rebooked</td><td><b>${esc(b.pet)}</b> (${esc(b.owner)})</td><td><small>${esc(b.reason || '')}</small></td></tr>`
+             : `<tr><td><b>${esc(t)}</b></td><td class="freed">Freed, needs a pet</td><td>-</td><td>-</td></tr>`
+  }).join('')
+  list.innerHTML = waiting.length ? waiting.map(r =>
+    `<li><b>${esc(r.pet)}</b> (${esc(r.owner)}) <small>wants ${esc(r.wants).toLowerCase()}, waiting since ${new Date(r.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</small></li>`).join('')
     : '<li><small>Nobody is waiting.</small></li>'
 }
 document.getElementById('f').onsubmit = async e => {
@@ -72,7 +82,7 @@ document.getElementById('demo').onclick = async () => {
 document.getElementById('go').onclick = async () => {
   dm.textContent = 'Agent is rescheduling...'
   const { data, error } = await db.functions.invoke('reschedule', { body: { slots: ['09:30', '15:00'] } })
-  dm.textContent = error ? 'Agent error: ' + error.message : data.error || `Agent booked ${data.assigned.length} pet(s). See the list.`; load()
+  dm.textContent = error ? 'Agent error: ' + error.message : data.error || `Agent booked ${data.assigned.length} pet(s). See the schedule.`; load()
 }
 load(); setInterval(load, 5000)
 </script>
