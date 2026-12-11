@@ -5,7 +5,20 @@ const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: 
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
-  const { slots } = await req.json().catch(() => ({ slots: [] }))
+  const body = await req.json().catch(() => ({}))
+  if (body.reset === true) {
+    // Demo reset: empty the waitlist, then add the three demo pets one second apart so their order is fixed.
+    const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    const { error: de } = await admin.from('waitlist').delete().gte('id', 0)
+    if (de) return json({ error: de.message }, 500)
+    const t = Date.now() - 3000
+    const { error: ie } = await admin.from('waitlist').insert([
+      { owner: 'Dana', pet: 'Biscuit', wants: 'Morning', created_at: new Date(t).toISOString() },
+      { owner: 'Sam', pet: 'Miso', wants: 'Afternoon', created_at: new Date(t + 1000).toISOString() },
+      { owner: 'Lee', pet: 'Pip', wants: 'Any time', created_at: new Date(t + 2000).toISOString() }])
+    return ie ? json({ error: ie.message }, 500) : json({ reset: true })
+  }
+  const slots = body.slots ?? []
   const freed = (Array.isArray(slots) ? slots : []).map(String).map(s => s.trim()).filter(s => /^\d{1,2}:\d{2}$/.test(s)).slice(0, 10)
   if (!freed.length) return json({ error: 'Give freed slots as times like 09:30' }, 400)
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)

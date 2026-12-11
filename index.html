@@ -17,7 +17,7 @@ ol{padding-left:20px}li{margin:6px 0}small{color:#718096}#msg{color:#c53030}
 <body>
 <h1>Sick-day waitlist</h1>
 <p class="sub">When the vet calls in sick, the clinic rebooks the freed slots from this list, first come first served.</p>
-<p><button id="demo">1. Add demo pets to the waitlist</button>
+<p><button id="demo">1. Start demo: clear the list, add 3 pets</button>
 <button id="go">2. Vet called in sick: free 09:30 and 15:00</button></p>
 <div id="demomsg"></div>
 <details><summary>More: join yourself, or free other slots</summary>
@@ -65,11 +65,9 @@ document.getElementById('sick').onsubmit = async e => {
 }
 const dm = document.getElementById('demomsg')
 document.getElementById('demo').onclick = async () => {
-  const { error } = await db.from('waitlist').insert([
-    { owner: 'Dana', pet: 'Biscuit', wants: 'Morning' },
-    { owner: 'Sam', pet: 'Miso', wants: 'Afternoon' },
-    { owner: 'Lee', pet: 'Pip', wants: 'Any time' }])
-  dm.textContent = error ? error.message : 'Added Biscuit (morning), Miso (afternoon), Pip (any time).'; load()
+  dm.textContent = 'Resetting...'
+  const { data, error } = await db.functions.invoke('reschedule', { body: { reset: true } })
+  dm.textContent = error ? 'Reset error: ' + error.message : data.error || 'List cleared. Biscuit (morning), Miso (afternoon) and Pip (any time) are waiting.'; load()
 }
 document.getElementById('go').onclick = async () => {
   dm.textContent = 'Agent is rescheduling...'
