@@ -29,8 +29,8 @@ ol{padding-left:20px}li{margin:6px 0}small{color:#718096}#msg{color:#c53030}
 <script type="module">
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm'
 // Publishable (anon) key: public by design; row level security limits it to reading and adding rows.
-const SUPABASE_URL = 'SUPABASE_URL_HERE'
-const SUPABASE_KEY = 'SUPABASE_ANON_KEY_HERE'
+const SUPABASE_URL = 'https://mdamecxeerepnkxhrcoa.supabase.co'
+const SUPABASE_KEY = 'sb_publishable_WVyw-SAb31jqQKpXgxps8A_wvemwpIp'
 const db = createClient(SUPABASE_URL, SUPABASE_KEY)
 const list = document.getElementById('list'), msg = document.getElementById('msg')
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
