@@ -17,6 +17,10 @@ ol{padding-left:20px}li{margin:6px 0}small{color:#718096}#msg{color:#c53030}
 <body>
 <h1>Sick-day waitlist</h1>
 <p class="sub">When the vet calls in sick, the clinic rebooks the freed slots from this list, first come first served.</p>
+<p><button id="demo">1. Add demo pets to the waitlist</button>
+<button id="go">2. Vet called in sick: free 09:30 and 15:00</button></p>
+<div id="demomsg"></div>
+<details><summary>More: join yourself, or free other slots</summary>
 <form id="f">
   <input name="owner" placeholder="Your first name" maxlength="40" required>
   <input name="pet" placeholder="Pet's name" maxlength="40" required>
@@ -27,6 +31,7 @@ ol{padding-left:20px}li{margin:6px 0}small{color:#718096}#msg{color:#c53030}
 <h2>Vet called in sick?</h2>
 <form id="sick"><input name="slots" placeholder="Freed slots, e.g. 09:30, 11:00, 15:00" required>
 <button>Let the agent reschedule</button><div id="agent"></div></form>
+</details>
 <h2>Waiting now</h2>
 <ol id="list"><li><small>Loading...</small></li></ol>
 <script type="module">
@@ -57,6 +62,19 @@ document.getElementById('sick').onsubmit = async e => {
   const { data, error } = await db.functions.invoke('reschedule', { body: { slots } })
   out.textContent = error ? 'Agent error: ' + error.message : data.error ? data.error : `Agent booked ${data.assigned.length} pet(s).`
   load()
+}
+const dm = document.getElementById('demomsg')
+document.getElementById('demo').onclick = async () => {
+  const { error } = await db.from('waitlist').insert([
+    { owner: 'Dana', pet: 'Biscuit', wants: 'Morning' },
+    { owner: 'Sam', pet: 'Miso', wants: 'Afternoon' },
+    { owner: 'Lee', pet: 'Pip', wants: 'Any time' }])
+  dm.textContent = error ? error.message : 'Added Biscuit (morning), Miso (afternoon), Pip (any time).'; load()
+}
+document.getElementById('go').onclick = async () => {
+  dm.textContent = 'Agent is rescheduling...'
+  const { data, error } = await db.functions.invoke('reschedule', { body: { slots: ['09:30', '15:00'] } })
+  dm.textContent = error ? 'Agent error: ' + error.message : data.error || `Agent booked ${data.assigned.length} pet(s). See the list.`; load()
 }
 load(); setInterval(load, 5000)
 </script>
