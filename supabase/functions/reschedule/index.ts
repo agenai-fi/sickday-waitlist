@@ -19,12 +19,13 @@ Reply with JSON only: {"assignments":[{"id":<waitlist id>,"slot":"HH:MM","reason
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'x-api-key': Deno.env.get('ANTHROPIC_API_KEY')!, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 800, messages: [{ role: 'user', content: prompt }] }),
+    body: JSON.stringify({ model: 'claude-haiku-5-5', max_tokens: 2000, messages: [{ role: 'user', content: prompt }] }),
   })
   if (!r.ok) return json({ error: `Claude: ${r.status} ${await r.text()}` }, 502)
-  const text = (await r.json()).content?.[0]?.text ?? ''
+  const reply = await r.json()
+  const text = (reply.content ?? []).filter((c: { type: string }) => c.type === 'text').map((c: { text: string }) => c.text).join('')
   let plan: { assignments?: { id: number; slot: string; reason: string }[] }
-  try { plan = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) } catch { return json({ error: 'Agent reply was not JSON', text }, 502) }
+  try { plan = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)) } catch { return json({ error: 'Agent reply was not JSON', text, stop: reply.stop_reason, parts: (reply.content ?? []).map((c: { type: string }) => c.type) }, 502) }
   const ids = new Set(waiting.map(w => w.id)), used = new Set<string>(), done = []
   for (const a of plan.assignments ?? []) {
     if (!ids.has(a.id) || !freed.includes(a.slot) || used.has(a.slot)) continue
