@@ -24,6 +24,9 @@ ol{padding-left:20px}li{margin:6px 0}small{color:#718096}#msg{color:#c53030}
   <button>Join the waitlist</button>
   <div id="msg"></div>
 </form>
+<h2>Vet called in sick?</h2>
+<form id="sick"><input name="slots" placeholder="Freed slots, e.g. 09:30, 11:00, 15:00" required>
+<button>Let the agent reschedule</button><div id="agent"></div></form>
 <h2>Waiting now</h2>
 <ol id="list"><li><small>Loading...</small></li></ol>
 <script type="module">
@@ -35,10 +38,10 @@ const db = createClient(SUPABASE_URL, SUPABASE_KEY)
 const list = document.getElementById('list'), msg = document.getElementById('msg')
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
 async function load() {
-  const { data, error } = await db.from('waitlist').select('owner,pet,wants,created_at').order('created_at')
+  const { data, error } = await db.from('waitlist').select('owner,pet,wants,created_at,slot,reason').order('created_at')
   if (error) { list.innerHTML = `<li><small>${esc(error.message)}</small></li>`; return }
   list.innerHTML = data.length ? data.map(r =>
-    `<li><b>${esc(r.pet)}</b> (${esc(r.owner)}) <small>${esc(r.wants)}, since ${new Date(r.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</small></li>`).join('')
+    `<li><b>${esc(r.pet)}</b> (${esc(r.owner)}) <small>${esc(r.wants)}, since ${new Date(r.created_at).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</small>${r.slot ? ` <b style="color:#2f855a">booked ${esc(r.slot)}</b> <small>${esc(r.reason||'')}</small>` : ''}</li>`).join('')
     : '<li><small>Nobody is waiting.</small></li>'
 }
 document.getElementById('f').onsubmit = async e => {
@@ -47,6 +50,13 @@ document.getElementById('f').onsubmit = async e => {
   const { error } = await db.from('waitlist').insert(row)
   if (error) { msg.textContent = error.message; return }
   e.target.reset(); load()
+}
+document.getElementById('sick').onsubmit = async e => {
+  e.preventDefault(); const out = document.getElementById('agent'); out.textContent = 'Agent is working...'
+  const slots = new FormData(e.target).get('slots').split(',')
+  const { data, error } = await db.functions.invoke('reschedule', { body: { slots } })
+  out.textContent = error ? 'Agent error: ' + error.message : data.error ? data.error : `Agent booked ${data.assigned.length} pet(s).`
+  load()
 }
 load(); setInterval(load, 5000)
 </script>
